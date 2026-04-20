@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beyond Linearity — GAM Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================================================
+     HEADER
+     =================================================== -->
+<header>
+  <div class="header-inner">
+    <p class="eyebrow">Senior Capstone — Statistics</p>
+    <h1>Beyond Linearity</h1>
+    <p class="header-sub">
+      An interactive guide to Generalized Additive Models, from simple linear
+      regression to multi-predictor GAM — using real NHANES health data.
+    </p>
+    <div class="header-meta">
+      <span class="meta-pill">n = 4,195 observations</span>
+      <span class="meta-pill">Response: Systolic BP (mmHg)</span>
+      <span class="meta-pill">GAM CV MSE = 270.949</span>
+      <span class="meta-pill">Lucia Raciti</span>
+    </div>
+  </div>
+</header>
+
+<!-- ===================================================
+     MAIN CONTENT
+     =================================================== -->
+<div class="container">
+
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('journey')">Model journey</button>
+    <button class="tab-btn"        onclick="switchTab('predictor')">BP predictor</button>
+    <button class="tab-btn"        onclick="switchTab('partials')">Partial effects</button>
+    <button class="tab-btn"        onclick="switchTab('comparison')">Model comparison</button>
+  </div>
+
+  <!-- ===================================================
+       PANEL 1 — MODEL JOURNEY
+       =================================================== -->
+  <div id="panel-journey" class="panel active">
+
+    <!-- Step dots + counter (populated by JS) -->
+    <div class="model-step-nav" id="stepDots">
+      <span class="step-label" id="stepLabel">1 of 5</span>
+    </div>
+
+    <!-- Model description card (populated by JS) -->
+    <div class="card" id="modelCard"></div>
+
+    <!-- Model visualisation canvas -->
+    <div class="canvas-wrap">
+      <canvas id="modelCanvas" height="260"></canvas>
+      <div class="canvas-label" id="canvasLabel"></div>
+    </div>
+
+    <!-- Navigation buttons -->
+    <div class="step-btns">
+      <button class="step-btn" id="prevBtn" onclick="stepModel(-1)">← Previous</button>
+      <button class="step-btn" id="nextBtn" onclick="stepModel(1)">Next →</button>
+    </div>
+  </div>
+
+  <!-- ===================================================
+       PANEL 2 — BP PREDICTOR
+       =================================================== -->
+  <div id="panel-predictor" class="panel">
+    <div class="two-col">
+
+      <!-- Left: input controls -->
+      <div class="form-section card">
+        <p class="form-title">Your profile</p>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span class="slider-name">Age</span>
+            <span class="slider-val" id="v-age">45 yrs</span>
+          </div>
+          <input type="range" id="s-age" min="18" max="80" value="45" step="1" oninput="updatePredict()">
+          <div class="slider-range"><span>18</span><span>80</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span class="slider-name">BMI</span>
+            <span class="slider-val" id="v-bmi">27.0</span>
+          </div>
+          <input type="range" id="s-bmi" min="15" max="50" value="27" step="0.5" oninput="updatePredict()">
+          <div class="slider-range"><span>15</span><span>50</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span class="slider-name">Sleep hours (weekday)</span>
+            <span class="slider-val" id="v-sleep">7 hrs</span>
+          </div>
+          <input type="range" id="s-sleep" min="2" max="14" value="7" step="1" oninput="updatePredict()">
+          <div class="slider-range"><span>2</span><span>14</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span class="slider-name">Income-to-poverty ratio</span>
+            <span class="slider-val" id="v-income">2.5</span>
+          </div>
+          <input type="range" id="s-income" min="0" max="5" value="2.5" step="0.1" oninput="updatePredict()">
+          <div class="slider-range"><span>0</span><span>5.0</span></div>
+        </div>
+
+        <label style="font-size:13px; font-weight:500; display:block; margin-bottom:4px;">Gender</label>
+        <select id="s-gender" onchange="updatePredict()">
+          <option value="0">Female</option>
+          <option value="1">Male</option>
+        </select>
+
+        <label style="font-size:13px; font-weight:500; display:block; margin-bottom:4px;">Race / Hispanic origin</label>
+        <select id="s-race" onchange="updatePredict()">
+          <option value="0">Mexican American</option>
+          <option value="1">Non-Hispanic Black</option>
+          <option value="2">Non-Hispanic White</option>
+          <option value="3">Other Hispanic</option>
+          <option value="4">Other Race / Multi-Racial</option>
+        </select>
+
+        <p style="font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:0.5rem;">
+          Prediction uses GAM smooth functions fitted on NHANES data.
+          For educational use only — not a clinical tool.
+        </p>
+      </div>
+
+      <!-- Right: results -->
+      <div class="result-section">
+
+        <div class="bp-display">
+          <div class="bp-number" id="pred-bp">—</div>
+          <div class="bp-unit">mmHg systolic</div>
+          <div class="bp-category" id="pred-cat">—</div>
+        </div>
+
+        <div class="bp-bar-wrap card-sm">
+          <div class="bp-bar-label">Position on BP scale</div>
+          <div class="bp-bar-track">
+            <div class="bp-bar-fill" id="bp-fill" style="width:0%"></div>
+          </div>
+          <div class="bp-scale">
+            <span>70</span>
+            <span>Normal &lt;120</span>
+            <span>Elevated</span>
+            <span>Stage 1</span>
+            <span>Stage 2 ≥140</span>
+          </div>
+        </div>
+
+        <div class="card-sm" style="margin-top:1rem;">
+          <p style="font-size:12px; font-family:var(--mono); color:var(--muted); margin-bottom:8px;">
+            PARTIAL EFFECT BREAKDOWN
+          </p>
+          <table class="effect-table" id="effectTable"></table>
+        </div>
+
+        <div class="insight" id="pred-insight"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================
+       PANEL 3 — PARTIAL EFFECTS
+       =================================================== -->
+  <div id="panel-partials" class="panel">
+
+    <div class="partial-selector">
+      <button class="partial-btn active" onclick="switchPartial('age',this)">Age</button>
+      <button class="partial-btn"        onclick="switchPartial('bmi',this)">BMI</button>
+      <button class="partial-btn"        onclick="switchPartial('sleep',this)">Sleep hrs</button>
+      <button class="partial-btn"        onclick="switchPartial('income',this)">Income ratio</button>
+    </div>
+
+    <div class="partial-meta" id="partialMeta"></div>
+
+    <div class="canvas-wrap">
+      <canvas id="partialCanvas" height="260"></canvas>
+      <div class="canvas-label" id="partialCanvasLabel"></div>
+    </div>
+
+    <!-- Interpretation card (populated by JS) -->
+    <div class="card" id="partialDesc"></div>
+
+    <!-- Knot CV chart from Appendix A.5 -->
+    <div class="card" style="margin-top:0;">
+      <p style="font-size:12px; font-family:var(--mono); color:var(--muted); margin-bottom:0.75rem;">
+        CV MSE BY KNOT COUNT — FROM APPENDIX SECTION A.5
+      </p>
+      <div class="canvas-wrap" style="margin:0;">
+        <canvas id="knotCVCanvas" height="160"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================================================
+       PANEL 4 — MODEL COMPARISON
+       =================================================== -->
+  <div id="panel-comparison" class="panel">
+
+    <!-- Table 3 -->
+    <div class="card">
+      <p style="font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:1rem; letter-spacing:0.08em; text-transform:uppercase;">
+        Table 3 — 10-fold Cross-Validation MSE by model and predictor
+      </p>
+      <div style="overflow-x:auto;">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Predictor</th>
+              <th>Poly degree</th><th>Poly CV MSE</th>
+              <th>Step cuts</th><th>Step CV MSE</th>
+              <th>Spline knots</th><th>Spline CV MSE</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-weight:600;">Age</td>
+              <td>5</td><td>285.905</td>
+              <td>8</td><td>286.638</td>
+              <td>4</td><td class="best-cell">285.882</td>
+            </tr>
+            <tr>
+              <td style="font-weight:600;">BMI</td>
+              <td>4</td><td class="best-cell">367.766</td>
+              <td>9</td><td>368.860</td>
+              <td>4</td><td>368.091</td>
+            </tr>
+            <tr>
+              <td style="font-weight:600;">Sleep hours</td>
+              <td>2</td><td>376.748</td>
+              <td>4</td><td class="best-cell">376.685</td>
+              <td>2</td><td>376.821</td>
+            </tr>
+            <tr>
+              <td style="font-weight:600;">Income ratio</td>
+              <td>3</td><td>374.341</td>
+              <td>6</td><td class="best-cell">374.169</td>
+              <td>2</td><td>374.341</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-top:0.75rem; line-height:1.6;">
+        Best cell highlighted per predictor. No single model wins across all predictors —
+        motivating the GAM approach where each predictor uses its own optimal smooth function.
+      </p>
+    </div>
+
+    <!-- Table 4 -->
+    <div class="card">
+      <p style="font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:1rem; letter-spacing:0.08em; text-transform:uppercase;">
+        Table 4 — GAM model fit statistics
+      </p>
+      <table class="compare-table">
+        <tbody>
+          <tr><td>Number of samples</td>          <td>4,195</td></tr>
+          <tr><td>Effective degrees of freedom</td><td>32.78</td></tr>
+          <tr><td>Log likelihood</td>              <td>−17,667.21</td></tr>
+          <tr><td>AIC</td>                         <td>35,401.98</td></tr>
+          <tr><td>Pseudo R²</td>                   <td>0.2931</td></tr>
+          <tr><td>GCV score</td>                   <td>272.35</td></tr>
+          <tr>
+            <td style="font-weight:600;">10-fold CV MSE</td>
+            <td style="font-weight:600; color:var(--green);">270.949</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:12px; color:var(--muted); margin-top:0.75rem; line-height:1.6;">
+        GAM CV MSE of 270.949 represents a meaningful improvement over the best
+        single-predictor models (age spline: 285.882, income: 374.341), confirming
+        that combining all predictors additively produces substantially better predictions.
+      </p>
+    </div>
+
+    <!-- Polynomial CV MSE chart -->
+    <div class="card">
+      <p style="font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:1rem; letter-spacing:0.08em; text-transform:uppercase;">
+        CV MSE across all polynomial degrees — Appendix section A.3
+      </p>
+      <div class="canvas-wrap" style="margin:0;">
+        <canvas id="polyCompCanvas" height="200"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- /.container -->
+
+<!-- ===================================================
+     FOOTER
+     =================================================== -->
+<footer>
+  Beyond Linearity: The Rise of Generalized Additive Models &nbsp;·&nbsp;
+  Lucia Raciti &nbsp;·&nbsp; Senior Capstone &nbsp;·&nbsp;
+  Data: NHANES (CDC/NCHS)
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
